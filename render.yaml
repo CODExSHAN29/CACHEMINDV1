@@ -1,0 +1,52 @@
+services:
+  - type: web
+    name: cachemind-gateway
+    runtime: docker
+    plan: free
+    dockerCommand: sh scripts/start_render.sh
+    healthCheckPath: /health/live
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: PORT
+        value: "10000"
+      - key: DATABASE_URL
+        sync: false
+      - key: DB_POOL_SIZE
+        value: "2"
+      - key: DB_MAX_OVERFLOW
+        value: "2"
+      - key: ADMIN_MASTER_KEY
+        generateValue: true
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: CACHE_BACKEND
+        value: redis
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: cachemind-exact-cache
+          property: connectionString
+      - key: VECTOR_BACKEND
+        value: pgvector
+      - key: SEMANTIC_CACHE_MODE
+        value: exact_only
+      - key: EMBEDDING_WARMUP_ENABLED
+        value: "false"
+      - key: CACHEMIND_BUNDLE_EMBEDDINGS
+        value: "0"
+      - key: ALLOW_MOCK_PROVIDERS
+        value: "false"
+      - key: ALLOW_MOCK_EMBEDDINGS
+        value: "false"
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      - key: PII_MASKING_ENABLED
+        value: "true"
+  - type: keyvalue
+    name: cachemind-exact-cache
+    plan: free
+    ipAllowList: []
+    maxmemoryPolicy: allkeys-lru

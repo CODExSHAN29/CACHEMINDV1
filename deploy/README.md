@@ -1,5 +1,7 @@
 # Deploy CacheMind on one VM
 
+For a small free-tier deployment, see [Render and Vercel](render-vercel.md).
+
 Run these steps on a Linux server with Docker Engine and Docker Compose. The
 server builds and runs the images. Development can continue with Python and
 Node on your laptop.

@@ -132,6 +132,8 @@ Start with repetitive workloads such as support FAQs. For answers that depend on
 
 ## Deploy
 
+For a free beta, see [Render and Vercel](deploy/render-vercel.md).
+
 See the [deployment runbook](deploy/README.md) for a single-server HTTPS setup with the dashboard, gateway, Postgres with pgvector, and Redis. The server builds and runs the containers. Deployments need an upstream model configuration, persistent storage, and private production secrets. Configure provider spend limits before opening public signup.
 
 The deployment keeps the dashboard and API on the same origin. Developers sign up at `/signup`, create a project key in **Keys**, and use `https://<host>/v1` as their SDK base URL.

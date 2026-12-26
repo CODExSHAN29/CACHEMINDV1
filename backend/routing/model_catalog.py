@@ -28,6 +28,7 @@ _MODEL_CATALOG: Dict[str, ResolvedModelTarget] = {
     # OpenAI Models
     "gpt-4o": ResolvedModelTarget("openai", "gpt-4o", ModelCapabilities(tools=True, structured_output=True, multimodal=True, system_instructions=True)),
     "gpt-4o-mini": ResolvedModelTarget("openai", "gpt-4o-mini", ModelCapabilities(tools=True, structured_output=True, multimodal=True, system_instructions=True)),
+    "openai/gpt-oss-20b": ResolvedModelTarget("openai", "openai/gpt-oss-20b", ModelCapabilities(tools=True, structured_output=True, system_instructions=True)),
     "gpt-4-turbo": ResolvedModelTarget("openai", "gpt-4-turbo", ModelCapabilities(tools=True, structured_output=True, multimodal=True, system_instructions=True)),
     "gpt-4": ResolvedModelTarget("openai", "gpt-4", ModelCapabilities(tools=True, structured_output=True, multimodal=False, system_instructions=True)),
     "gpt-3.5-turbo": ResolvedModelTarget("openai", "gpt-3.5-turbo", ModelCapabilities(tools=True, structured_output=True, multimodal=False, system_instructions=True)),

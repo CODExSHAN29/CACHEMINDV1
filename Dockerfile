@@ -13,9 +13,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY requirements.txt .
 RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 
-# Pre-download FastEmbed model artifacts into cache
-RUN PYTHONPATH=/install/lib/python3.11/site-packages python3 -c \
-    "from fastembed import TextEmbedding; _ = TextEmbedding(model_name='BAAI/bge-small-en-v1.5', cache_dir='/model-cache')"
+# Exact-only deployments can skip downloading the embedding model during build.
+ARG CACHEMIND_BUNDLE_EMBEDDINGS=1
+RUN mkdir -p /model-cache && if [ "$CACHEMIND_BUNDLE_EMBEDDINGS" = 1 ]; then \
+    PYTHONPATH=/install/lib/python3.11/site-packages python3 -c \
+    "from fastembed import TextEmbedding; _ = TextEmbedding(model_name='BAAI/bge-small-en-v1.5', cache_dir='/model-cache')"; \
+    fi
 
 # ==============================================================================
 # Stage 2: Minimal Production Runtime
@@ -26,6 +29,7 @@ WORKDIR /app
 
 # Install curl for healthcheck
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
     curl \
     && rm -rf /var/lib/apt/lists/*
 

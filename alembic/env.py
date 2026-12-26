@@ -30,14 +30,10 @@ elif database_url.startswith("postgresql://") and not database_url.startswith("p
 elif database_url.startswith("sqlite://") and not database_url.startswith("sqlite+"):
     database_url = database_url.replace("sqlite://", "sqlite+aiosqlite://", 1)
 
-config.set_main_option("sqlalchemy.url", database_url)
-
-
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode to generate SQL scripts without an active connection."""
-    url = config.get_main_option("sqlalchemy.url")
     context.configure(
-        url=url,
+        url=database_url,
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},

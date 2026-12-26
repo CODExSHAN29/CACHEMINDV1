@@ -7,7 +7,7 @@ import PageHeader from "@/components/PageHeader";
 export default function PlaygroundPage() {
   const { activeWorkspace, projects } = useAuth();
   const [prompt, setPrompt] = useState("");
-  const [model, setModel] = useState("gpt-4o-mini");
+  const [model, setModel] = useState(process.env.NEXT_PUBLIC_CACHEMIND_MODEL || "gpt-4o-mini");
   const [tags, setTags] = useState("");
   const [namespace, setNamespace] = useState("");
   const [response, setResponse] = useState<PlaygroundResponse | null>(null);

@@ -8,6 +8,7 @@ MODEL_PRICING_PER_MILLION: Dict[str, Tuple[float, float]] = {
     "gpt-4o-2024-05-13": (5.00, 15.00),
     "gpt-4o-2024-08-06": (2.50, 10.00),
     "gpt-4o-mini": (0.15, 0.60),
+    "openai/gpt-oss-20b": (0.17, 0.36),  # Groq list price; free-tier usage is not billed at this rate.
     "gpt-4o-mini-2024-07-18": (0.15, 0.60),
     "gpt-4-turbo": (10.00, 30.00),
     "gpt-4-turbo-preview": (10.00, 30.00),
