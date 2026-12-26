@@ -2,8 +2,12 @@
 const nextConfig = {
   distDir: process.env.CACHEMIND_PREVIEW === "1" ? ".next-preview" : ".next",
   reactStrictMode: true,
-  env: {
-    NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000",
+  async rewrites() {
+    const gateway = (process.env.CACHEMIND_GATEWAY_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
+    return [
+      { source: "/v1/:path*", destination: `${gateway}/v1/:path*` },
+      { source: "/health/:path*", destination: `${gateway}/health/:path*` },
+    ];
   },
 };
 

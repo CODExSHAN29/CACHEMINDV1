@@ -12,7 +12,7 @@ import {
   AuthSessionResponse,
 } from "./types";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+export const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
 
 export class ApiError extends Error {
   status: number;
@@ -27,6 +27,7 @@ async function req<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     ...options,
     credentials: "include",
+    cache: "no-store",
     headers: {
       ...(options?.body ? { "Content-Type": "application/json" } : {}),
       ...options?.headers,

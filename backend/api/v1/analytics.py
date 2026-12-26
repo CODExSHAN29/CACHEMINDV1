@@ -18,7 +18,7 @@ from backend.db.session import get_db
 router = APIRouter(prefix="/v1/analytics", tags=["Analytics"])
 
 
-def _resolve_scope(
+def resolve_analytics_scope(
     identity: AuthenticatedIdentity,
     tenant_id: Optional[str],
     project_id: Optional[str],
@@ -55,7 +55,7 @@ async def get_analytics_overview(
     """
     Returns high-level KPI overview (requests, hit rate, latency percentiles, cost savings).
     """
-    t_id, p_id = _resolve_scope(identity, tenant_id, project_id)
+    t_id, p_id = resolve_analytics_scope(identity, tenant_id, project_id)
     service = AnalyticsService(db)
     return await service.get_overview(
         tenant_id=t_id,
@@ -76,7 +76,7 @@ async def get_analytics_timeseries(
     """
     Returns grouped timeseries data points for trending graphs and analytics charts.
     """
-    t_id, p_id = _resolve_scope(identity, tenant_id, project_id)
+    t_id, p_id = resolve_analytics_scope(identity, tenant_id, project_id)
     service = AnalyticsService(db)
     return await service.get_timeseries(
         tenant_id=t_id,
@@ -95,7 +95,7 @@ async def get_model_breakdown(
     """
     Returns usage, latency, and cost savings breakdown grouped by model and provider.
     """
-    t_id, p_id = _resolve_scope(identity, tenant_id, project_id)
+    t_id, p_id = resolve_analytics_scope(identity, tenant_id, project_id)
     service = AnalyticsService(db)
     return await service.get_model_breakdown(
         tenant_id=t_id,
@@ -118,7 +118,7 @@ async def get_audit_logs(
     """
     Returns paginated audit logs with search and filtering capabilities.
     """
-    t_id, p_id = _resolve_scope(identity, tenant_id, project_id)
+    t_id, p_id = resolve_analytics_scope(identity, tenant_id, project_id)
     service = AnalyticsService(db)
     return await service.get_logs(
         tenant_id=t_id,

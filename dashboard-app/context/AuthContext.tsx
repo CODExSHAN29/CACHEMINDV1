@@ -149,7 +149,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         role: (res.active_tenant?.role as any) || "admin",
         provider: "email",
       };
-      setUser(loggedUser);
       const wsList = await refreshWorkspaces();
       const currentWs = wsList.find((w) => w.id === res.active_tenant?.id) || wsList[0] || null;
       setActiveWorkspace(currentWs);
@@ -160,6 +159,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           tenant_id: res.active_project.tenant_id,
         });
       }
+      setUser(loggedUser);
       return true;
     }
     return false;
@@ -178,7 +178,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         role: "admin",
         provider: "email",
       };
-      setUser(newUser);
       const wsList = await refreshWorkspaces();
       const currentWs = wsList.find((w) => w.id === (res.active_tenant?.id)) || wsList[0] || null;
       setActiveWorkspace(currentWs);
@@ -189,6 +188,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           tenant_id: res.active_project.tenant_id,
         });
       }
+      setUser(newUser);
       return true;
     }
     return false;

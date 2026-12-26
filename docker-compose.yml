@@ -39,6 +39,7 @@ services:
     container_name: cachemind-migration
     command: ["alembic", "upgrade", "head"]
     environment:
+      - ENVIRONMENT=migration
       - DATABASE_URL=postgresql+asyncpg://cachemind_user:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/cachemind_db
     depends_on:
       postgres:

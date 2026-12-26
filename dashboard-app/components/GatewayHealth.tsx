@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-const base = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+import { API_BASE } from "@/lib/api";
 export default function GatewayHealth() {
   const [state, setState] = useState("Checking");
   useEffect(() => {
@@ -8,9 +8,9 @@ export default function GatewayHealth() {
     let active = true;
     async function check() {
       try {
-        const live = await fetch(`${base}/health/live`, { signal: controller.signal });
+        const live = await fetch(`${API_BASE}/health/live`, { signal: controller.signal });
         if (!live.ok) { if (active) setState("Unavailable"); return; }
-        const ready = await fetch(`${base}/health/ready`, { signal: controller.signal });
+        const ready = await fetch(`${API_BASE}/health/ready`, { signal: controller.signal });
         if (active) setState(ready.ok ? "Healthy" : "Degraded");
       } catch { if (active) setState("Unavailable"); }
     }

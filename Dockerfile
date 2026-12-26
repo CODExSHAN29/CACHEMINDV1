@@ -15,7 +15,7 @@ RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 
 # Pre-download FastEmbed model artifacts into cache
 RUN PYTHONPATH=/install/lib/python3.11/site-packages python3 -c \
-    "from fastembed import TextEmbedding; _ = TextEmbedding(model_name='BAAI/bge-small-en-v1.5')"
+    "from fastembed import TextEmbedding; _ = TextEmbedding(model_name='BAAI/bge-small-en-v1.5', cache_dir='/model-cache')"
 
 # ==============================================================================
 # Stage 2: Minimal Production Runtime
@@ -36,8 +36,7 @@ RUN groupadd -g 1001 cachemind && \
 # Copy installed Python packages from builder
 COPY --from=builder /install /usr/local
 # Copy pre-downloaded FastEmbed model cache
-COPY --from=builder /root/.cache /home/cachemind/.cache
-RUN chown -R cachemind:cachemind /home/cachemind/.cache
+COPY --from=builder --chown=cachemind:cachemind /model-cache /home/cachemind/.cache/fastembed
 
 # Copy application source code
 COPY --chown=cachemind:cachemind . /app

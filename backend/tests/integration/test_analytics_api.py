@@ -86,6 +86,15 @@ async def test_analytics_api_end_to_end_flow(
     )
     assert snoop_res.status_code == 403
 
+    summary_b = await async_client.get("/v1/dashboard/summary", headers=headers_b)
+    assert summary_b.status_code == 200
+    assert summary_b.json()["total_requests"] == 0
+    private_summary = await async_client.get(
+        f"/v1/dashboard/summary?tenant_id={tenant_a_fixtures['tenant_id']}",
+        headers=headers_b,
+    )
+    assert private_summary.status_code == 403
+
 
 @pytest.mark.asyncio
 async def test_analytics_logs_filtering_and_search(

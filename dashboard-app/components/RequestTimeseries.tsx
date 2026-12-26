@@ -1,9 +1,34 @@
 "use client";
-import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend } from "chart.js";
-import { Line } from "react-chartjs-2";
+import { BarElement, CategoryScale, Chart as ChartJS, Legend, LinearScale, Tooltip } from "chart.js";
+import { Bar } from "react-chartjs-2";
 import { TimeseriesPoint } from "@/lib/types";
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend);
+
+ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
+
 export default function RequestTimeseries({ points }: { points: TimeseriesPoint[] }) {
-  const datasets = [{ label: "Exact hits", key: "exact_hits", color: "#10b981" }, { label: "Semantic hits", key: "semantic_hits", color: "#3b82f6" }, { label: "Misses", key: "misses", color: "#94a3b8" }].map(item => ({ label: item.label, data: points.map(p => p[item.key as "exact_hits"]), borderColor: item.color, borderWidth: 1, pointRadius: 0, tension: 0, fill: false }));
-  return <div className="h-72 p-5"><Line data={{ labels: points.map(p => new Date(p.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })), datasets }} options={{ responsive: true, maintainAspectRatio: false, animation: false, plugins: { legend: { labels: { color: "#a0a9ba", boxWidth: 12, font: { size: 10 } } } }, scales: { x: { grid: { color: "#1a2030" }, ticks: { color: "#818b9e", maxTicksLimit: 8 } }, y: { beginAtZero: true, grid: { color: "#1a2030" }, ticks: { color: "#818b9e", precision: 0 } } } }} /></div>;
+  const series = [
+    { label: "Exact hits", key: "exact_hits", color: "#6741e8" },
+    { label: "Semantic hits", key: "semantic_hits", color: "#36a482" },
+    { label: "Misses", key: "misses", color: "#ffc364" },
+  ] as const;
+  const datasets = series.map(({ label, key, color }) => ({
+    label, data: points.map(point => point[key]), backgroundColor: color, borderRadius: 4,
+  }));
+  return (
+    <div className="h-64 p-4">
+      <Bar
+        role="img"
+        aria-label="Requests over time, grouped by cache outcome"
+        data={{ labels: points.map(point => point.timestamp), datasets }}
+        options={{
+          responsive: true, maintainAspectRatio: false, animation: false,
+          plugins: { legend: { position: "bottom", labels: { color: "#514c5c", boxWidth: 10 } } },
+          scales: {
+            x: { stacked: true, grid: { display: false }, ticks: { color: "#625e6d", maxTicksLimit: 8 } },
+            y: { stacked: true, beginAtZero: true, grid: { color: "#eceaf0" }, ticks: { color: "#625e6d", precision: 0 } },
+          },
+        }}
+      />
+    </div>
+  );
 }

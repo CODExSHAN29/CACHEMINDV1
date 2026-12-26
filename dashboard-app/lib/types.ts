@@ -110,6 +110,7 @@ export interface PlaygroundResponse {
 export interface AnalyticsOverview {
   total_requests: number; exact_hits: number; semantic_hits: number; misses: number;
   hit_rate_pct: number; tokens_saved: number; estimated_cost_saved_usd: number;
+  estimated_cost_spent_usd: number;
   avg_gateway_latency_ms: number; avg_upstream_latency_ms: number; avg_cache_lookup_ms: number;
 }
 export interface TimeseriesPoint {
@@ -119,7 +120,7 @@ export interface TimeseriesPoint {
 export interface RequestLog {
   request_id: string; requested_model: string; actual_model: string; provider: string;
   cache_status: string; similarity_score: number | null; gateway_latency_ms: number;
-  upstream_called: boolean; created_at: string; exact_request_hash: string;
+  upstream_called: boolean; created_at: string; exact_request_hash: string; estimated_saved_usd: number;
 }
 export interface ModelMetrics {
   model: string; provider: string; total_requests: number; hit_rate_pct: number;

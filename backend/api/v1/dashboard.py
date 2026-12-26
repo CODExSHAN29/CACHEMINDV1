@@ -4,6 +4,7 @@ from fastapi.responses import HTMLResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.analytics.service import AnalyticsService
+from backend.api.v1.analytics import resolve_analytics_scope
 from backend.auth.dependencies import get_authenticated_identity
 from backend.auth.identity import AuthenticatedIdentity
 from backend.db.session import get_db
@@ -11,322 +12,267 @@ from backend.db.session import get_db
 router = APIRouter(tags=["Dashboard"])
 
 DASHBOARD_HTML = """<!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CacheMind Gateway | Observability Dashboard</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Chart.js CDN -->
+    <title>CacheMind | Observability Dashboard</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    colors: {
-                        brand: {
-                            50: '#eef2ff',
-                            100: '#e0e7ff',
-                            400: '#818cf8',
-                            500: '#6366f1',
-                            600: '#4f46e5',
-                            700: '#4338ca',
-                            900: '#312e81',
-                        },
-                        darkbg: '#0f172a',
-                        darkcard: '#1e293b',
-                        darkborder: '#334155'
-                    }
-                }
-            }
-        }
-    </script>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
-        body { font-family: 'Inter', sans-serif; background-color: #0b0f19; color: #f1f5f9; }
-        code, pre, .mono { font-family: 'JetBrains Mono', monospace; }
-        .badge-exact { background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); }
-        .badge-l2 { background: rgba(99, 102, 241, 0.15); color: #818cf8; border: 1px solid rgba(99, 102, 241, 0.3); }
-        .badge-miss { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.3); }
-        .badge-error { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); }
+        :root {
+            color-scheme: light;
+            --ink: #191821;
+            --muted: #625e6d;
+            --line: #eceaf0;
+            --violet: #6741e8;
+            --surface: #fff;
+        }
+        * { box-sizing: border-box; }
+        [hidden] { display: none !important; }
+        body {
+            margin: 0;
+            background: #f2f1f5;
+            color: var(--ink);
+            font: 14px/1.5 "Inter", "Segoe UI", system-ui, sans-serif;
+            font-variant-numeric: tabular-nums;
+        }
+        h1, h2, p, dl, dd { margin: 0; }
+        .shell { max-width: 1440px; margin: auto; padding: 0 clamp(18px, 4vw, 52px); }
+        .masthead { background: var(--surface); border-bottom: 1px solid var(--line); }
+        .masthead .shell, .intro, .controls, .panel-heading {
+            display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        }
+        .masthead .shell { min-height: 65px; }
+        .wordmark { display: inline-flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 650; }
+        .mark {
+            display: grid; place-items: center; width: 33px; height: 33px;
+            border-radius: 10px; background: var(--violet); color: white; font-weight: 700;
+        }
+        .masthead nav, .controls { display: flex; flex-wrap: wrap; gap: 12px; }
+        a { color: var(--muted); text-decoration: none; }
+        a:hover { color: var(--violet); text-decoration: underline; }
+        .intro { align-items: flex-end; flex-wrap: wrap; padding: 29px 0 21px; }
+        h1 { font-size: clamp(30px, 4vw, 45px); letter-spacing: -.055em; line-height: 1.06; font-weight: 640; }
+        h2 { font-size: 15px; font-weight: 650; letter-spacing: -.015em; }
+        input, button { font: inherit; }
+        input, button { min-height: 40px; border-radius: 999px; padding: 0 15px; }
+        input { width: 190px; border: 1px solid #dddbe5; color: var(--ink); background: var(--surface); }
+        button { border: 1px solid var(--ink); background: var(--ink); color: white; cursor: pointer; font-weight: 600; }
+        button:disabled { opacity: .62; cursor: wait; }
+        button:hover:not(:disabled) { background: #383441; }
+        :focus-visible { outline: 2px solid var(--violet); outline-offset: 3px; }
+        .notice { padding: 20px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+        .metrics, .charts { display: grid; gap: 14px; margin-bottom: 14px; }
+        .metrics { grid-template-columns: 1.1fr repeat(3, minmax(0, 1fr)); }
+        .charts { grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); }
+        .card { min-width: 0; padding: 18px; border: 1px solid var(--line); border-radius: 21px; background: var(--surface); }
+        .metric-card { min-height: 176px; }
+        .metric-card header { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+        .metric-value { margin: 11px 0 9px; font-size: clamp(28px, 3vw, 42px); font-weight: 610; letter-spacing: -.055em; line-height: 1.13; }
+        .metric-value small { font-size: 12px; letter-spacing: 0; font-weight: 500; }
+        .metric-note, .panel-heading p { color: var(--muted); font-size: 12px; }
+        .detail { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 11px; }
+        .detail div { display: flex; gap: 4px; align-items: baseline; }
+        .detail dt { color: var(--muted); }
+        .detail dd { font-weight: 600; }
+        .accent { background: #643be1; color: white; border-color: transparent; }
+        .accent .detail { border-color: #ffffff50; }
+        .accent .detail dt, .accent .metric-note { color: #f0eaff; }
+        .hit-meter { height: 6px; width: 100%; border: 0; border-radius: 999px; background: #ece8f7; display: block; appearance: none; }
+        .hit-meter::-webkit-progress-bar { border-radius: 999px; background: #ece8f7; }
+        .hit-meter::-webkit-progress-value { border-radius: 999px; background: var(--violet); }
+        .hit-meter::-moz-progress-bar { border-radius: 999px; background: var(--violet); }
+        .panel-heading { align-items: flex-start; margin-bottom: 14px; }
+        .panel-heading p { margin-top: 2px; }
+        .chart { height: 212px; position: relative; }
+        .audit { margin-bottom: 14px; padding: 0; overflow: hidden; }
+        .audit .panel-heading { margin: 0; padding: 17px 18px; }
+        .table-scroll { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap; font-size: 12px; }
+        th, td { padding: 10px 14px; border-top: 1px solid var(--line); }
+        th { background: #f8f7fa; color: var(--muted); font-weight: 600; }
+        th:first-child, td:first-child { padding-left: 18px; }
+        td { color: #514c5c; }
+        tbody tr:hover { background: #fbfaff; }
+        .empty { text-align: center; padding: 20px; }
+        .status-badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: .015em; }
+        .badge-exact { background: #eee7ff; color: #512dbd; }
+        .badge-l2 { background: #dff5ec; color: #17684e; }
+        .badge-miss { background: #fff0d2; color: #845700; }
+        .badge-error { background: #ffe5e8; color: #982c42; }
+        .saved { color: #512dbd; font-weight: 650; }
+        @media (max-width: 1050px) {
+            .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+        @media (max-width: 620px) {
+            .metrics, .charts { grid-template-columns: minmax(0, 1fr); }
+            .intro { align-items: flex-start; padding-top: 22px; }
+            .controls { justify-content: flex-start; }
+            .chart { height: 180px; }
+        }
     </style>
 </head>
-<body class="min-h-screen flex flex-col antialiased">
-    <!-- Header Navigation -->
-    <header class="border-b border-darkborder bg-darkcard/80 backdrop-blur sticky top-0 z-50">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-            <div class="flex items-center space-x-3">
-                <div class="h-9 w-9 rounded-lg bg-gradient-to-tr from-brand-600 to-indigo-400 flex items-center justify-center shadow-lg shadow-brand-500/20">
-                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
-                    </svg>
-                </div>
-                <div>
-                    <span class="text-lg font-bold tracking-tight text-white">Cache<span class="text-brand-400">Mind</span></span>
-                    <span class="text-xs ml-2 px-2 py-0.5 rounded-full bg-brand-900/60 text-brand-400 font-medium border border-brand-700/50">v0.1.0 Gateway</span>
-                </div>
-            </div>
-
-            <!-- Controls & Filters -->
-            <div class="flex items-center space-x-3">
-                <div class="relative">
-                    <input type="password" id="apiKeyInput" placeholder="Bearer API Key (optional)" value="sk-dev-admin-master-key-00000000" class="text-xs bg-darkbg border border-darkborder rounded-md px-3 py-1.5 text-slate-300 focus:outline-none focus:border-brand-500 w-56 mono" />
-                </div>
-                <button id="refreshBtn" onclick="fetchDashboardData()" class="flex items-center space-x-1.5 px-3 py-1.5 rounded-md bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow transition-all">
-                    <svg id="refreshIcon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                    </svg>
-                    <span>Refresh</span>
-                </button>
-                <div class="flex items-center space-x-1 pl-2 border-l border-darkborder text-xs text-slate-400">
-                    <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                    <span id="liveStatus">Live</span>
-                </div>
-            </div>
+<body>
+    <header class="masthead">
+        <div class="shell">
+            <div class="wordmark"><span class="mark" aria-hidden="true">C</span> CacheMind</div>
+            <nav aria-label="Gateway resources"><a href="/docs">API docs</a><a href="/metrics">Metrics</a></nav>
         </div>
     </header>
-
-    <!-- Main Content -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-        <!-- Top Metrics Cards -->
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-            <!-- Card 1: Total Requests & Hit Rate -->
-            <div class="bg-darkcard border border-darkborder rounded-xl p-5 shadow-sm">
-                <div class="flex items-center justify-between text-slate-400 text-xs font-medium uppercase tracking-wider">
-                    <span>Cache Hit Rate</span>
-                    <svg class="w-4 h-4 text-brand-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                </div>
-                <div class="mt-3 flex items-baseline justify-between">
-                    <div class="text-3xl font-bold tracking-tight text-white" id="statHitRate">0.0%</div>
-                    <div class="text-xs text-slate-400" id="statTotalReqs">0 requests</div>
-                </div>
-                <div class="mt-3 pt-3 border-t border-darkborder/60 flex justify-between text-xs text-slate-400">
-                    <div>Exact: <span class="text-emerald-400 font-medium" id="statExactHits">0</span></div>
-                    <div>Semantic (L2): <span class="text-brand-400 font-medium" id="statL2Hits">0</span></div>
-                    <div>Misses: <span class="text-slate-300 font-medium" id="statMisses">0</span></div>
-                </div>
-            </div>
-
-            <!-- Card 2: Cost Savings -->
-            <div class="bg-darkcard border border-darkborder rounded-xl p-5 shadow-sm">
-                <div class="flex items-center justify-between text-slate-400 text-xs font-medium uppercase tracking-wider">
-                    <span>Estimated Cost Saved</span>
-                    <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                </div>
-                <div class="mt-3 flex items-baseline justify-between">
-                    <div class="text-3xl font-bold tracking-tight text-emerald-400" id="statCostSaved">$0.0000</div>
-                </div>
-                <div class="mt-3 pt-3 border-t border-darkborder/60 flex justify-between text-xs text-slate-400">
-                    <div>Upstream Cost: <span class="text-slate-300 font-medium" id="statCostSpent">$0.0000</span></div>
-                    <div>Savings %: <span class="text-emerald-400 font-medium" id="statSavingsPct">0.0%</span></div>
-                </div>
-            </div>
-
-            <!-- Card 3: Tokens Saved -->
-            <div class="bg-darkcard border border-darkborder rounded-xl p-5 shadow-sm">
-                <div class="flex items-center justify-between text-slate-400 text-xs font-medium uppercase tracking-wider">
-                    <span>Tokens Saved</span>
-                    <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-                    </svg>
-                </div>
-                <div class="mt-3 flex items-baseline justify-between">
-                    <div class="text-3xl font-bold tracking-tight text-white" id="statTokensSaved">0</div>
-                </div>
-                <div class="mt-3 pt-3 border-t border-darkborder/60 flex justify-between text-xs text-slate-400">
-                    <div>Total Processed: <span class="text-slate-300 font-medium" id="statTokensTotal">0</span></div>
-                    <div>Saved %: <span class="text-amber-400 font-medium" id="statTokensSavedPct">0.0%</span></div>
-                </div>
-            </div>
-
-            <!-- Card 4: Gateway Latency Percentiles -->
-            <div class="bg-darkcard border border-darkborder rounded-xl p-5 shadow-sm">
-                <div class="flex items-center justify-between text-slate-400 text-xs font-medium uppercase tracking-wider">
-                    <span>Gateway Latency</span>
-                    <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                </div>
-                <div class="mt-3 flex items-baseline justify-between">
-                    <div class="text-3xl font-bold tracking-tight text-white" id="statLatP50">0.0 ms <span class="text-xs font-normal text-slate-400">(p50)</span></div>
-                    <div class="text-xs text-slate-400" id="statLatP99">p99: 0.0 ms</div>
-                </div>
-                <div class="mt-3 pt-3 border-t border-darkborder/60 flex justify-between text-xs text-slate-400">
-                    <div>p90: <span class="text-slate-300 font-medium" id="statLatP90">0.0 ms</span></div>
-                    <div>p95: <span class="text-slate-300 font-medium" id="statLatP95">0.0 ms</span></div>
-                    <div>Upstream p50: <span class="text-slate-300 font-medium" id="statUpstreamP50">0.0 ms</span></div>
-                </div>
-            </div>
+    <main class="shell">
+        <div class="intro">
+            <h1>Usage overview</h1>
+            <form class="controls" id="dashboardControls">
+                <input type="password" id="apiKeyInput" aria-label="CacheMind API key" placeholder="CacheMind API key">
+                <button id="refreshBtn" type="submit">Refresh</button>
+            </form>
         </div>
-
-        <!-- Charts Grid -->
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <!-- Main Timeseries Chart -->
-            <div class="lg:col-span-2 bg-darkcard border border-darkborder rounded-xl p-5 shadow-sm">
-                <div class="flex items-center justify-between mb-4">
-                    <div>
-                        <h2 class="text-sm font-semibold text-white">Traffic & Cache Hit Trends</h2>
-                        <p class="text-xs text-slate-400">Hourly request breakdown by cache resolution</p>
-                    </div>
+        <p id="dashboardStatus" role="status" class="notice">Enter a CacheMind API key, then select Refresh.</p>
+        <div id="dashboardMetrics" hidden>
+            <section class="metrics" aria-label="Usage metrics">
+                <article class="card metric-card">
+                    <header><h2>Cache hit rate</h2><span class="metric-note" id="statTotalReqs">0 requests</span></header>
+                    <p class="metric-value" id="statHitRate">0.0%</p>
+                    <progress class="hit-meter" id="hitMeter" max="100" value="0" aria-label="Cache hit rate"></progress>
+                    <dl class="detail">
+                        <div><dt>Exact</dt><dd id="statExactHits">0</dd></div>
+                        <div><dt>Semantic</dt><dd id="statL2Hits">0</dd></div>
+                        <div><dt>Misses</dt><dd id="statMisses">0</dd></div>
+                    </dl>
+                </article>
+                <article class="card metric-card accent">
+                    <h2>Estimated savings</h2>
+                    <p class="metric-value" id="statCostSaved">$0.0000</p>
+                    <dl class="detail">
+                        <div><dt>Upstream cost</dt><dd id="statCostSpent">$0.0000</dd></div>
+                        <div><dt>Saved</dt><dd id="statSavingsPct">0.0%</dd></div>
+                    </dl>
+                </article>
+                <article class="card metric-card">
+                    <h2>Tokens saved</h2>
+                    <p class="metric-value" id="statTokensSaved">0</p>
+                    <dl class="detail">
+                        <div><dt>Processed</dt><dd id="statTokensTotal">0</dd></div>
+                        <div><dt>Saved</dt><dd id="statTokensSavedPct">0.0%</dd></div>
+                    </dl>
+                </article>
+                <article class="card metric-card">
+                    <header><h2>Gateway latency</h2><span class="metric-note" id="statLatP99">p99: 0.0 ms</span></header>
+                    <p class="metric-value" id="statLatP50">0.0 ms <small>p50</small></p>
+                    <dl class="detail">
+                        <div><dt>p90</dt><dd id="statLatP90">0.0 ms</dd></div>
+                        <div><dt>p95</dt><dd id="statLatP95">0.0 ms</dd></div>
+                        <div><dt>Avg. upstream</dt><dd id="statUpstreamAvg">0.0 ms</dd></div>
+                    </dl>
+                </article>
+            </section>
+            <section class="charts" id="dashboardCharts" aria-label="Usage charts">
+                <article class="card">
+                    <header class="panel-heading"><div><h2>Request activity</h2><p>Cache outcomes over time</p></div></header>
+                    <div class="chart"><canvas id="timeseriesChart" role="img" aria-label="Hourly requests by cache outcome"></canvas></div>
+                </article>
+                <article class="card">
+                    <header class="panel-heading"><div><h2>Model usage</h2><p>Requests by model</p></div></header>
+                    <div class="chart"><canvas id="modelsChart" role="img" aria-label="Request distribution by model"></canvas></div>
+                </article>
+            </section>
+            <section class="card audit">
+                <header class="panel-heading"><h2>Recent requests</h2><span class="metric-note"><span id="logCount">0</span> records</span></header>
+                <div class="table-scroll" tabindex="0" role="region" aria-label="Recent request details">
+                    <table>
+                        <thead><tr>
+                            <th>Time</th><th>Request ID</th><th>Model</th><th>Cache status</th><th>Similarity</th>
+                            <th>Gateway latency</th><th>Upstream latency</th><th>Tokens (in / out)</th><th>Estimated savings</th>
+                        </tr></thead>
+                        <tbody id="logsTableBody"></tbody>
+                    </table>
                 </div>
-                <div class="h-64">
-                    <canvas id="timeseriesChart"></canvas>
-                </div>
-            </div>
-
-            <!-- Model Breakdown Chart -->
-            <div class="bg-darkcard border border-darkborder rounded-xl p-5 shadow-sm">
-                <div class="flex items-center justify-between mb-4">
-                    <div>
-                        <h2 class="text-sm font-semibold text-white">Model Distribution</h2>
-                        <p class="text-xs text-slate-400">Requests by requested LLM model</p>
-                    </div>
-                </div>
-                <div class="h-64 flex items-center justify-center">
-                    <canvas id="modelsChart"></canvas>
-                </div>
-            </div>
-        </div>
-
-        <!-- Audit Request Logs Table -->
-        <div class="bg-darkcard border border-darkborder rounded-xl shadow-sm overflow-hidden">
-            <div class="p-5 border-b border-darkborder flex items-center justify-between">
-                <div>
-                    <h2 class="text-sm font-semibold text-white">Recent Request Audit Logs</h2>
-                    <p class="text-xs text-slate-400">Live telemetry stream of LLM inference queries</p>
-                </div>
-                <div class="text-xs text-slate-400">
-                    Showing latest <span id="logCount">0</span> records
-                </div>
-            </div>
-            <div class="overflow-x-auto">
-                <table class="w-full text-left text-xs">
-                    <thead class="bg-darkbg/50 text-slate-400 uppercase font-medium border-b border-darkborder">
-                        <tr>
-                            <th class="px-4 py-3">Time</th>
-                            <th class="px-4 py-3">Request ID</th>
-                            <th class="px-4 py-3">Model</th>
-                            <th class="px-4 py-3">Status</th>
-                            <th class="px-4 py-3">Similarity</th>
-                            <th class="px-4 py-3">Gateway Latency</th>
-                            <th class="px-4 py-3">Upstream Latency</th>
-                            <th class="px-4 py-3">Tokens (In / Out)</th>
-                            <th class="px-4 py-3">Cost Saved</th>
-                        </tr>
-                    </thead>
-                    <tbody id="logsTableBody" class="divide-y divide-darkborder/50 text-slate-300">
-                        <tr>
-                            <td colspan="9" class="px-4 py-8 text-center text-slate-500">Loading audit records...</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+            </section>
         </div>
     </main>
-
-    <!-- Footer -->
-    <footer class="border-t border-darkborder bg-darkcard/50 py-4 mt-auto">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
-            <div>CacheMind Gateway — Safe, Measurable Semantic Caching for Production AI</div>
-            <div class="flex space-x-4">
-                <a href="/metrics" target="_blank" class="hover:text-brand-400 transition-colors">Prometheus Metrics (/metrics)</a>
-                <a href="/docs" target="_blank" class="hover:text-brand-400 transition-colors">Swagger API Docs (/docs)</a>
-            </div>
-        </div>
-    </footer>
 
     <!-- Dashboard JavaScript Logic -->
     <script>
         let timeseriesChartInstance = null;
         let modelsChartInstance = null;
 
-        function getAuthHeaders() {
-            const apiKey = document.getElementById('apiKeyInput').value.trim();
-            const headers = { 'Content-Type': 'application/json' };
-            if (apiKey) {
-                headers['Authorization'] = apiKey.startsWith('Bearer ') ? apiKey : `Bearer ${apiKey}`;
-            }
-            return headers;
-        }
-
         async function fetchDashboardData() {
-            const refreshIcon = document.getElementById('refreshIcon');
-            refreshIcon.classList.add('animate-spin');
+            const apiKey = document.getElementById('apiKeyInput').value.trim();
+            const refreshButton = document.getElementById('refreshBtn');
+            const metrics = document.getElementById('dashboardMetrics');
+            const status = document.getElementById('dashboardStatus');
+            if (refreshButton.disabled) return;
+            if (!apiKey) {
+                metrics.hidden = true;
+                status.textContent = 'Enter a CacheMind API key, then select Refresh.';
+                status.hidden = false;
+                return;
+            }
+
+            refreshButton.disabled = true;
 
             try {
-                const headers = getAuthHeaders();
-
-                // 1. Fetch Overview KPIs
-                const overviewRes = await fetch('/v1/analytics/overview', { headers });
-                if (overviewRes.ok) {
-                    const overview = await overviewRes.json();
-                    renderOverview(overview);
+                const headers = { Authorization: apiKey.startsWith('Bearer ') ? apiKey : `Bearer ${apiKey}` };
+                const responses = await Promise.all(['overview', 'timeseries', 'models', 'logs?limit=25']
+                    .map(path => fetch(`/v1/analytics/${path}`, { headers })));
+                if (responses.some(response => response.status === 401 || response.status === 403)) {
+                    metrics.hidden = true;
+                    status.textContent = 'This key cannot access analytics. Enter a valid CacheMind API key.';
+                    status.hidden = false;
+                    return;
                 }
+                if (responses.some(response => !response.ok)) throw new Error('Analytics request failed');
 
-                // 2. Fetch Timeseries
-                const timeseriesRes = await fetch('/v1/analytics/timeseries?interval=1h', { headers });
-                if (timeseriesRes.ok) {
-                    const timeseries = await timeseriesRes.json();
+                const [overview, timeseries, models, logs] = await Promise.all(responses.map(response => response.json()));
+                renderOverview(overview);
+                renderLogs(logs.items);
+                metrics.hidden = false;
+                status.hidden = true;
+                const charts = document.getElementById('dashboardCharts');
+                charts.hidden = typeof Chart === 'undefined';
+                if (!charts.hidden) {
                     renderTimeseries(timeseries);
-                }
-
-                // 3. Fetch Models Breakdown
-                const modelsRes = await fetch('/v1/analytics/models', { headers });
-                if (modelsRes.ok) {
-                    const models = await modelsRes.json();
                     renderModels(models);
                 }
-
-                // 4. Fetch Logs
-                const logsRes = await fetch('/v1/analytics/logs?limit=25', { headers });
-                if (logsRes.ok) {
-                    const logs = await logsRes.json();
-                    renderLogs(logs);
-                }
-
             } catch (err) {
                 console.error("Failed to load dashboard data:", err);
+                metrics.hidden = true;
+                status.textContent = 'Could not load analytics. Select Refresh to try again.';
+                status.hidden = false;
             } finally {
-                refreshIcon.classList.remove('animate-spin');
+                refreshButton.disabled = false;
             }
         }
 
         function renderOverview(data) {
-            document.getElementById('statHitRate').textContent = `${data.cache_hit_rate_pct.toFixed(1)}%`;
+            document.getElementById('statHitRate').textContent = `${data.hit_rate_pct.toFixed(1)}%`;
+            document.getElementById('hitMeter').value = data.hit_rate_pct;
             document.getElementById('statTotalReqs').textContent = `${data.total_requests.toLocaleString()} requests`;
             document.getElementById('statExactHits').textContent = data.exact_hits.toLocaleString();
-            document.getElementById('statL2Hits').textContent = data.l2_hits.toLocaleString();
-            document.getElementById('statMisses').textContent = data.cache_misses.toLocaleString();
+            document.getElementById('statL2Hits').textContent = data.semantic_hits.toLocaleString();
+            document.getElementById('statMisses').textContent = data.misses.toLocaleString();
 
-            document.getElementById('statCostSaved').textContent = `$${data.total_cost_saved_usd.toFixed(4)}`;
-            document.getElementById('statCostSpent').textContent = `$${data.total_cost_spent_usd.toFixed(4)}`;
-            document.getElementById('statSavingsPct').textContent = `${data.cost_savings_pct.toFixed(1)}%`;
+            document.getElementById('statCostSaved').textContent = `$${data.estimated_cost_saved_usd.toFixed(4)}`;
+            document.getElementById('statCostSpent').textContent = `$${data.estimated_cost_spent_usd.toFixed(4)}`;
+            document.getElementById('statSavingsPct').textContent = `${data.net_savings_pct.toFixed(1)}%`;
 
-            document.getElementById('statTokensSaved').textContent = data.total_tokens_saved.toLocaleString();
+            document.getElementById('statTokensSaved').textContent = data.tokens_saved.toLocaleString();
             document.getElementById('statTokensTotal').textContent = data.total_tokens_processed.toLocaleString();
-            document.getElementById('statTokensSavedPct').textContent = `${data.tokens_saved_pct.toFixed(1)}%`;
+            const tokensSavedPct = data.total_tokens_processed ? data.tokens_saved / data.total_tokens_processed * 100 : 0;
+            document.getElementById('statTokensSavedPct').textContent = `${tokensSavedPct.toFixed(1)}%`;
 
-            document.getElementById('statLatP50').innerHTML = `${data.latency_gateway_p50_ms.toFixed(1)} ms <span class="text-xs font-normal text-slate-400">(p50)</span>`;
-            document.getElementById('statLatP90').textContent = `${data.latency_gateway_p90_ms.toFixed(1)} ms`;
-            document.getElementById('statLatP95').textContent = `${data.latency_gateway_p95_ms.toFixed(1)} ms`;
-            document.getElementById('statLatP99').textContent = `p99: ${data.latency_gateway_p99_ms.toFixed(1)} ms`;
-            document.getElementById('statUpstreamP50').textContent = `${data.latency_upstream_p50_ms.toFixed(1)} ms`;
+            document.getElementById('statLatP50').innerHTML = `${data.latency_p50_ms.toFixed(1)} ms <small>p50</small>`;
+            document.getElementById('statLatP90').textContent = `${data.latency_p90_ms.toFixed(1)} ms`;
+            document.getElementById('statLatP95').textContent = `${data.latency_p95_ms.toFixed(1)} ms`;
+            document.getElementById('statLatP99').textContent = `p99: ${data.latency_p99_ms.toFixed(1)} ms`;
+            document.getElementById('statUpstreamAvg').textContent = `${data.avg_upstream_latency_ms.toFixed(1)} ms`;
         }
 
         function renderTimeseries(points) {
-            const labels = points.map(p => {
-                const d = new Date(p.timestamp);
-                return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-            });
+            const labels = points.map(p => p.timestamp);
             const exactHits = points.map(p => p.exact_hits);
-            const l2Hits = points.map(p => p.l2_hits);
-            const misses = points.map(p => p.cache_misses);
+            const l2Hits = points.map(p => p.semantic_hits);
+            const misses = points.map(p => p.misses);
 
             const ctx = document.getElementById('timeseriesChart').getContext('2d');
 
@@ -342,32 +288,33 @@ DASHBOARD_HTML = """<!DOCTYPE html>
                         {
                             label: 'Exact Hit (L1)',
                             data: exactHits.length ? exactHits : [0],
-                            backgroundColor: '#10b981',
+                            backgroundColor: '#6741e8',
                             borderRadius: 4
                         },
                         {
                             label: 'Semantic Hit (L2)',
                             data: l2Hits.length ? l2Hits : [0],
-                            backgroundColor: '#6366f1',
+                            backgroundColor: '#36a482',
                             borderRadius: 4
                         },
                         {
                             label: 'Miss',
                             data: misses.length ? misses : [0],
-                            backgroundColor: '#475569',
+                            backgroundColor: '#ffc364',
                             borderRadius: 4
                         }
                     ]
                 },
                 options: {
                     responsive: true,
+                    animation: false,
                     maintainAspectRatio: false,
                     scales: {
-                        x: { stacked: true, grid: { color: '#1e293b' }, ticks: { color: '#94a3b8' } },
-                        y: { stacked: true, grid: { color: '#1e293b' }, ticks: { color: '#94a3b8' } }
+                        x: { stacked: true, grid: { display: false }, ticks: { color: '#625e6d', maxTicksLimit: 8 } },
+                        y: { stacked: true, grid: { color: '#eceaf0' }, ticks: { color: '#625e6d', precision: 0 } }
                     },
                     plugins: {
-                        legend: { labels: { color: '#cbd5e1', font: { size: 11 } } }
+                        legend: { position: 'bottom', labels: { color: '#514c5c', boxWidth: 10, boxHeight: 10 } }
                     }
                 }
             });
@@ -389,16 +336,19 @@ DASHBOARD_HTML = """<!DOCTYPE html>
                     labels: labels.length ? labels : ['No Data'],
                     datasets: [{
                         data: counts.length ? counts : [1],
-                        backgroundColor: ['#6366f1', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#3b82f6', '#64748b'],
-                        borderWidth: 2,
-                        borderColor: '#1e293b'
+                        backgroundColor: counts.length ? ['#6741e8', '#ffc364', '#36a482', '#f5846d', '#a48bf8'] : '#eceaf0',
+                        borderWidth: 3,
+                        borderColor: '#ffffff',
+                        borderRadius: 5
                     }]
                 },
                 options: {
                     responsive: true,
+                    animation: false,
+                    cutout: '74%',
                     maintainAspectRatio: false,
                     plugins: {
-                        legend: { position: 'bottom', labels: { color: '#cbd5e1', boxWidth: 12, font: { size: 10 } } }
+                        legend: { position: 'bottom', labels: { color: '#514c5c', boxWidth: 10, boxHeight: 10 } }
                     }
                 }
             });
@@ -407,8 +357,8 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         function renderLogs(logs) {
             document.getElementById('logCount').textContent = logs.length;
             const tbody = document.getElementById('logsTableBody');
-            if (!logs || logs.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="9" class="px-4 py-8 text-center text-slate-500">No telemetry logs recorded yet.</td></tr>`;
+            if (logs.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="9" class="empty">No requests recorded yet.</td></tr>`;
                 return;
             }
 
@@ -418,32 +368,37 @@ DASHBOARD_HTML = """<!DOCTYPE html>
                 else if (log.cache_status === 'L2_HIT') badgeClass = 'badge-l2';
                 else if (log.cache_status === 'ERROR') badgeClass = 'badge-error';
 
-                const timeStr = new Date(log.timestamp).toLocaleTimeString();
+                const timeStr = new Date(log.created_at).toLocaleTimeString();
                 const simStr = log.similarity_score !== null ? `${(log.similarity_score * 100).toFixed(1)}%` : '-';
                 const upLatStr = log.upstream_latency_ms !== null ? `${log.upstream_latency_ms.toFixed(1)} ms` : '-';
                 const gwLatStr = `${log.gateway_latency_ms.toFixed(1)} ms`;
-                const costSavedStr = log.cost_saved_usd > 0 ? `<span class="text-emerald-400">+$${log.cost_saved_usd.toFixed(4)}</span>` : '$0.0000';
+                const costSavedStr = log.estimated_saved_usd > 0 ? `<span class="saved">+$${log.estimated_saved_usd.toFixed(4)}</span>` : '$0.0000';
 
                 return `
-                    <tr class="hover:bg-darkbg/40 transition-colors">
-                        <td class="px-4 py-2.5 text-slate-400 mono">${timeStr}</td>
-                        <td class="px-4 py-2.5 text-slate-300 mono font-medium" title="${log.request_id}">${log.request_id.slice(0, 8)}...</td>
-                        <td class="px-4 py-2.5 text-slate-300">${log.requested_model}</td>
-                        <td class="px-4 py-2.5">
-                            <span class="px-2 py-0.5 rounded text-[10px] font-semibold uppercase ${badgeClass}">${log.cache_status}</span>
-                        </td>
-                        <td class="px-4 py-2.5 text-slate-400">${simStr}</td>
-                        <td class="px-4 py-2.5 text-slate-300 font-medium">${gwLatStr}</td>
-                        <td class="px-4 py-2.5 text-slate-400">${upLatStr}</td>
-                        <td class="px-4 py-2.5 text-slate-400 mono">${log.input_tokens || 0} / ${log.output_tokens || 0}</td>
-                        <td class="px-4 py-2.5 font-medium">${costSavedStr}</td>
+                    <tr>
+                        <td>${timeStr}</td>
+                        <td title="${log.request_id}">${log.request_id.slice(0, 8)}...</td>
+                        <td data-request-model></td>
+                        <td><span class="status-badge ${badgeClass}">${log.cache_status}</span></td>
+                        <td>${simStr}</td>
+                        <td>${gwLatStr}</td>
+                        <td>${upLatStr}</td>
+                        <td>${log.input_tokens || 0} / ${log.output_tokens || 0}</td>
+                        <td>${costSavedStr}</td>
                     </tr>
                 `;
             }).join('');
+            tbody.querySelectorAll('[data-request-model]').forEach((cell, index) => {
+                cell.textContent = logs[index].requested_model;
+            });
         }
 
         // Initial fetch and auto-refresh loop every 5 seconds
         window.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('dashboardControls').addEventListener('submit', event => {
+                event.preventDefault();
+                fetchDashboardData();
+            });
             fetchDashboardData();
             setInterval(fetchDashboardData, 5000);
         });
@@ -463,7 +418,7 @@ async def get_dashboard() -> HTMLResponse:
 
 @router.get("/v1/dashboard/summary")
 async def get_dashboard_summary(
-    tenant_id: str = Query(default="tenant_default"),
+    tenant_id: str | None = Query(default=None),
     identity: AuthenticatedIdentity = Depends(get_authenticated_identity),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
@@ -471,7 +426,8 @@ async def get_dashboard_summary(
     Returns aggregated metrics summary formatted for the Next.js developer dashboard.
     """
     service = AnalyticsService(db)
-    overview = await service.get_overview(tenant_id=tenant_id)
+    scoped_tenant, scoped_project = resolve_analytics_scope(identity, tenant_id or identity.tenant_id, None)
+    overview = await service.get_overview(tenant_id=scoped_tenant, project_id=scoped_project)
     return {
         "total_requests": overview.total_requests,
         "exact_hits": overview.exact_hits,

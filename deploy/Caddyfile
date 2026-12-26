@@ -1,0 +1,12 @@
+{$CACHEMIND_DOMAIN} {
+	@admin path /v1/admin /v1/admin/*
+	respond @admin 404
+
+	@gateway path /v1/* /health/* /docs /openapi.json
+	handle @gateway {
+		reverse_proxy cachemind-gateway:8000
+	}
+	handle {
+		reverse_proxy dashboard:3000
+	}
+}
