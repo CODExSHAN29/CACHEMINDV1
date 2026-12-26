@@ -10,12 +10,14 @@ from backend.analytics.models import (
     TimeseriesPoint,
 )
 from backend.analytics.service import AnalyticsService
-from backend.app.config import settings
-from backend.auth.dependencies import get_authenticated_identity
+from backend.auth.dependencies import get_authenticated_identity, prevent_private_response_caching
 from backend.auth.identity import AuthenticatedIdentity
 from backend.db.session import get_db
 
-router = APIRouter(prefix="/v1/analytics", tags=["Analytics"])
+router = APIRouter(
+    prefix="/v1/analytics", tags=["Analytics"],
+    dependencies=[Depends(prevent_private_response_caching)],
+)
 
 
 def resolve_analytics_scope(
@@ -23,12 +25,8 @@ def resolve_analytics_scope(
     tenant_id: Optional[str],
     project_id: Optional[str],
 ) -> tuple[Optional[str], Optional[str]]:
-    """
-    Enforces multi-tenant data isolation.
-    Tenants can only access their own telemetry unless they are the system development tenant.
-    """
-    if identity.tenant_id == settings.DEV_TENANT_ID:
-        # Development / Admin tenant can query specific tenants or global metrics if not specified
+    """Scope analytics to the authenticated workspace and, for API keys, their issued project."""
+    if identity.is_system_admin:
         return tenant_id, project_id
 
     # Non-admin tenants are strictly scoped to their authenticated tenant
@@ -36,6 +34,11 @@ def resolve_analytics_scope(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Access forbidden: cannot query analytics for another tenant.",
+        )
+    if identity.authority_type == "project_key" and project_id and project_id != identity.project_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access forbidden: this key cannot query analytics for another project.",
         )
 
     effective_tenant_id = identity.tenant_id

@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
+from secrets import compare_digest
 from typing import Optional, Tuple
-from fastapi import Depends, Header, HTTPException, Request, Security, status
+from fastapi import Depends, Header, HTTPException, Request, Response, Security, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,6 +14,10 @@ from backend.db.repositories import APIKeyRepository, SessionRepository
 from backend.db.session import get_db
 
 bearer_scheme = HTTPBearer(auto_error=False)
+
+
+def prevent_private_response_caching(response: Response) -> None:
+    response.headers["Cache-Control"] = "no-store"
 
 
 async def get_current_session_and_user(
@@ -231,8 +236,11 @@ async def get_authenticated_identity(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    if settings.ENVIRONMENT == "production" and compare_digest(raw_key.encode(), settings.DEV_API_KEY.encode()):
+        raise HTTPException(status_code=401, detail="Invalid authentication credentials.")
+
     # Master Admin Key Bypass for administrative access
-    if settings.ADMIN_MASTER_KEY and raw_key == settings.ADMIN_MASTER_KEY:
+    if settings.ADMIN_MASTER_KEY and compare_digest(raw_key.encode(), settings.ADMIN_MASTER_KEY.encode()):
         return AuthenticatedIdentity(
             tenant_id="admin_tenant",
             project_id="admin_project",

@@ -4,7 +4,9 @@
 
 	@gateway path /v1/* /health/* /docs /openapi.json
 	handle @gateway {
-		reverse_proxy cachemind-gateway:8000
+		reverse_proxy cachemind-gateway:8000 {
+			header_up X-Forwarded-For {remote_host}
+		}
 	}
 	handle {
 		reverse_proxy dashboard:3000

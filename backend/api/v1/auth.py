@@ -5,9 +5,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.auth.dependencies import get_current_session_and_user
+from backend.auth.dependencies import get_current_session_and_user, prevent_private_response_caching
 from backend.auth.keys import generate_api_key
-from backend.auth.password import hash_password, normalize_email, verify_password, needs_rehash
+from backend.auth.password import DUMMY_PASSWORD_HASH, hash_password, normalize_email, verify_password, needs_rehash
 from backend.auth.session import (
     calculate_session_expiry,
     delete_session_cookie,
@@ -15,7 +15,8 @@ from backend.auth.session import (
     hash_session_token,
     set_session_cookie,
 )
-from backend.db.models import Session, Tenant, TenantMembership, User
+from backend.auth.throttle import enforce_auth_attempt_limits
+from backend.db.models import Project, Session, Tenant, TenantMembership, User
 from backend.db.repositories import (
     APIKeyRepository,
     ProjectRepository,
@@ -28,21 +29,24 @@ from backend.db.session import get_db
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/v1/auth", tags=["Authentication & Workspaces"])
+router = APIRouter(
+    prefix="/v1/auth", tags=["Authentication & Workspaces"],
+    dependencies=[Depends(prevent_private_response_caching)],
+)
 
 
 # --- Schemas ---
 
 class SignUpRequest(BaseModel):
-    email: str = Field(..., description="User email address")
-    password: str = Field(..., min_length=8, description="Plaintext password (min 8 characters)")
+    email: str = Field(..., max_length=255, description="User email address")
+    password: str = Field(..., min_length=8, max_length=1024, description="Plaintext password")
     full_name: Optional[str] = Field(None, description="User full name")
     workspace_name: Optional[str] = Field(None, description="Optional initial workspace name")
 
 
 class LoginRequest(BaseModel):
-    email: str = Field(..., description="User email address")
-    password: str = Field(..., description="Plaintext password")
+    email: str = Field(..., max_length=255, description="User email address")
+    password: str = Field(..., max_length=1024, description="Plaintext password")
 
 
 class CreateWorkspaceRequest(BaseModel):
@@ -240,6 +244,47 @@ async def build_auth_session_response(
 
 # --- Endpoints ---
 
+async def provision_default_workspace(db: AsyncSession, user_id: str, name: str) -> tuple[str, str]:
+    tenant = Tenant(name=name)
+    db.add(tenant)
+    await db.flush()
+    project = Project(tenant_id=tenant.id, name="Default Project")
+    db.add_all([project, TenantMembership(user_id=user_id, tenant_id=tenant.id, role="owner")])
+    await db.flush()
+    return tenant.id, project.id
+
+
+async def create_browser_session(
+    db: AsyncSession,
+    user_id: str,
+    request: Request,
+    response: Response,
+    tenant_id: str | None,
+    project_id: str | None,
+) -> Session:
+    token = generate_session_token()
+    session = await SessionRepository(db).create_session(
+        session_token_hash=hash_session_token(token),
+        user_id=user_id,
+        active_tenant_id=tenant_id,
+        active_project_id=project_id,
+        expires_at=calculate_session_expiry(),
+        ip_address=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent", "")[:512] or None,
+    )
+    set_session_cookie(response, token)
+    return session
+
+
+def default_session_scope(user: User) -> tuple[str | None, str | None]:
+    for membership in user.memberships:
+        tenant = membership.tenant
+        if tenant and tenant.is_active:
+            project_id = next((project.id for project in tenant.projects if project.is_active), None)
+            return tenant.id, project_id
+    return None, None
+
+
 @router.post("/signup", response_model=AuthSessionResponse, status_code=status.HTTP_201_CREATED)
 async def signup(
     payload: SignUpRequest,
@@ -251,6 +296,7 @@ async def signup(
     Registers a new user, provisions a default workspace and project,
     and sets a secure HTTP-only session cookie.
     """
+    await enforce_auth_attempt_limits(db, request, "signup")
     clean_email = normalize_email(payload.email)
     if not clean_email or "@" not in clean_email:
         raise HTTPException(
@@ -286,44 +332,8 @@ async def signup(
         if payload.workspace_name and payload.workspace_name.strip()
         else f"{payload.full_name or clean_email.split('@')[0]}'s Workspace"
     )
-    tenant_repo = TenantRepository(db)
-    tenant = await tenant_repo.create_tenant(name=tenant_name)
-
-    # 3. Create Tenant Membership (Owner)
-    membership_repo = TenantMembershipRepository(db)
-    await membership_repo.create_membership(
-        user_id=user.id,
-        tenant_id=tenant.id,
-        role="owner",
-    )
-
-    # 4. Create Default Project
-    project_repo = ProjectRepository(db)
-    project = await project_repo.create_project(
-        tenant_id=tenant.id,
-        name="Default Project",
-    )
-
-    # 5. Create User Session
-    raw_session_token = generate_session_token()
-    token_hash = hash_session_token(raw_session_token)
-    expires_at = calculate_session_expiry()
-    client_ip = request.client.host if request.client else None
-    user_agent = request.headers.get("user-agent")
-
-    session_repo = SessionRepository(db)
-    session_obj = await session_repo.create_session(
-        session_token_hash=token_hash,
-        user_id=user.id,
-        active_tenant_id=tenant.id,
-        active_project_id=project.id,
-        expires_at=expires_at,
-        ip_address=client_ip,
-        user_agent=user_agent,
-    )
-
-    # 6. Set HTTP-only Cookie
-    set_session_cookie(response, raw_session_token)
+    tenant_id, project_id = await provision_default_workspace(db, user.id, tenant_name)
+    session_obj = await create_browser_session(db, user.id, request, response, tenant_id, project_id)
 
     return await build_auth_session_response(
         user=user,
@@ -344,20 +354,15 @@ async def login(
     and sets a secure HTTP-only cookie.
     """
     clean_email = normalize_email(payload.email)
+    await enforce_auth_attempt_limits(db, request, "login", email=clean_email)
     user_repo = UserRepository(db)
     user = await user_repo.get_by_email(clean_email)
 
-    if not user or not verify_password(payload.password, user.password_hash):
+    password_ok = verify_password(payload.password, user.password_hash if user else DUMMY_PASSWORD_HASH)
+    if not user or not password_ok or not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password.",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-    if not user.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Account is inactive or disabled.",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
@@ -369,45 +374,8 @@ async def login(
         except Exception as exc:
             logger.warning("Failed to rehash password: %s", exc)
 
-    # Resolve active tenant and active project from memberships
-    active_tenant_id: Optional[str] = None
-    active_project_id: Optional[str] = None
-    if user.memberships:
-        for m in user.memberships:
-            if m.tenant and m.tenant.is_active:
-                active_tenant_id = m.tenant.id
-                if m.tenant.projects:
-                    active_projects = [p for p in m.tenant.projects if p.is_active]
-                    if active_projects:
-                        active_project_id = active_projects[0].id
-                if not active_project_id:
-                    project_repo = ProjectRepository(db)
-                    tenant_projects = await project_repo.list_projects(active_tenant_id)
-                    active_projects = [p for p in tenant_projects if p.is_active]
-                    if active_projects:
-                        active_project_id = active_projects[0].id
-                break
-
-    # Create new session
-    raw_session_token = generate_session_token()
-    token_hash = hash_session_token(raw_session_token)
-    expires_at = calculate_session_expiry()
-    client_ip = request.client.host if request.client else None
-    user_agent = request.headers.get("user-agent")
-
-    session_repo = SessionRepository(db)
-    session_obj = await session_repo.create_session(
-        session_token_hash=token_hash,
-        user_id=user.id,
-        active_tenant_id=active_tenant_id,
-        active_project_id=active_project_id,
-        expires_at=expires_at,
-        ip_address=client_ip,
-        user_agent=user_agent,
-    )
-
-    # Set HTTP-only Cookie
-    set_session_cookie(response, raw_session_token)
+    tenant_id, project_id = default_session_scope(user)
+    session_obj = await create_browser_session(db, user.id, request, response, tenant_id, project_id)
 
     return await build_auth_session_response(
         user=user,

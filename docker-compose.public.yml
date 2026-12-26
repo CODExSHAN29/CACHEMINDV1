@@ -4,6 +4,8 @@ services:
     command: ["uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "${GATEWAY_WORKERS:-2}", "--access-log"]
     environment:
       SESSION_COOKIE_SECURE: "true"
+      # Only Caddy can reach this gateway from outside the Compose network.
+      FORWARDED_ALLOW_IPS: "*"
       CORS_ORIGINS: '["https://${CACHEMIND_DOMAIN:?CACHEMIND_DOMAIN is required}"]'
 
   dashboard:

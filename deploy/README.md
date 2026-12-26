@@ -34,3 +34,22 @@ Node on your laptop.
 
 Keep backups of the Postgres data and monitor upstream usage. With public
 signup, provider charges go to the upstream account configured on this gateway.
+
+Password sign-in allows 10 attempts per email and 60 per client IP per
+15-minute window. Signup allows 12 attempts per client IP per hour. These
+limits are shared across workers in Postgres and fail closed if the database
+cannot record an attempt. When deploying behind another proxy, configure
+Uvicorn to trust only that proxy and have it overwrite the client IP header.
+
+## Optional GitHub sign-in
+
+Create a [GitHub OAuth App](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app)
+with the dashboard as its homepage and `https://<hostname>/v1/auth/github/callback`
+as its authorization callback. Set `GITHUB_OAUTH_CLIENT_ID`,
+`GITHUB_OAUTH_CLIENT_SECRET`, and `GITHUB_OAUTH_PUBLIC_ORIGIN=https://<hostname>`
+in the gateway's environment file and restart it after applying migrations.
+For local testing, use `http://127.0.0.1:3000` as the public origin and register
+the matching local callback in a separate OAuth App.
+
+First-time GitHub users with a verified primary email get a new CacheMind
+workspace. Existing password accounts are not automatically linked.

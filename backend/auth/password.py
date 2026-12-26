@@ -4,6 +4,9 @@ from argon2.exceptions import VerifyMismatchError, VerificationError, InvalidHas
 
 logger = logging.getLogger(__name__)
 
+# A dummy Argon2id digest keeps unknown-account logins on the password verification path.
+DUMMY_PASSWORD_HASH = "$argon2id$v=19$m=65536,t=3,p=4$vFgtBDU0cJjhq8hpuGA1Cg$vGUD89ALmC970O+kqNOengsKjANf0Awrn/z+PbXWPGE"
+
 # Argon2id hasher configured with OWASP recommendations (memory-hard, resistant to GPU attacks)
 _hasher = PasswordHasher(
     time_cost=3,

@@ -237,7 +237,7 @@ input::placeholder, textarea::placeholder { color: var(--on-surface-faint); }
   background: var(--bg-canvas);
   color: var(--on-surface);
 }
-.console-layout :is(.btn-primary, .btn-secondary, .btn-solid), .auth-form .btn-primary {
+.console-layout :is(.btn-primary, .btn-secondary, .btn-solid), .auth-form :is(.btn-primary, .btn-secondary) {
   border-radius: 999px;
   font: 600 13px/1.35 var(--font-body);
   letter-spacing: 0;
@@ -310,6 +310,7 @@ input::placeholder, textarea::placeholder { color: var(--on-surface-faint); }
 .auth-form-section { flex: 1; padding: 30px 18px; }
 .auth-form { max-width: 460px; padding: clamp(22px, 5vw, 40px); border-radius: 24px; background: var(--surface-1); border: 1px solid var(--border-main); }
 .auth-form h1 { font-weight: 640; margin-bottom: 5px; }
+.auth-form .github-sign-in { width: 100%; margin-top: 18px; background: var(--surface-2); }
 .auth-form form { margin: 22px 0; gap: 14px; }
 .auth-form-footer { padding-top: 17px; }
 :is(.console-layout, .auth-layout) .alert-error { color: #982c42; background: #fff1f3; border-radius: 12px; }

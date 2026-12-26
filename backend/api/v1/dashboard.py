@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.analytics.service import AnalyticsService
 from backend.api.v1.analytics import resolve_analytics_scope
-from backend.auth.dependencies import get_authenticated_identity
+from backend.auth.dependencies import get_authenticated_identity, prevent_private_response_caching
 from backend.auth.identity import AuthenticatedIdentity
 from backend.db.session import get_db
 
@@ -416,7 +416,7 @@ async def get_dashboard() -> HTMLResponse:
     return HTMLResponse(content=DASHBOARD_HTML)
 
 
-@router.get("/v1/dashboard/summary")
+@router.get("/v1/dashboard/summary", dependencies=[Depends(prevent_private_response_caching)])
 async def get_dashboard_summary(
     tenant_id: str | None = Query(default=None),
     identity: AuthenticatedIdentity = Depends(get_authenticated_identity),

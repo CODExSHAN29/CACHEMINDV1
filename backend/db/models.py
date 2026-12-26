@@ -3,6 +3,7 @@ import uuid
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     Boolean,
+    BigInteger,
     Column,
     DateTime,
     Float,
@@ -41,6 +42,21 @@ class User(Base):
 
     memberships = relationship("TenantMembership", back_populates="user", cascade="all, delete-orphan")
     sessions = relationship("Session", back_populates="user", cascade="all, delete-orphan")
+
+
+class GitHubIdentity(Base):
+    __tablename__ = "github_identities"
+
+    github_user_id = Column(String(32), primary_key=True)
+    user_id = Column(String(64), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True)
+
+
+class AuthAttemptWindow(Base):
+    __tablename__ = "auth_attempt_windows"
+
+    key = Column(String(96), primary_key=True)
+    attempts = Column(Integer, nullable=False)
+    expires_at = Column(BigInteger, nullable=False, index=True)
 
 
 class Tenant(Base):

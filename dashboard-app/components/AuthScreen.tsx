@@ -3,11 +3,31 @@ import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+
+const githubErrors: Record<string, string> = {
+  account_exists: "A CacheMind account already uses this email. Sign in with your password.",
+  verified_email_required: "Verify your primary email on GitHub and try again.",
+  unavailable: "GitHub sign-in is unavailable.",
+  failed: "GitHub sign-in could not be completed. Try again.",
+};
+
 export default function AuthScreen({ signupMode = false }: { signupMode?: boolean }) {
   const { signup, loginWithEmail, isAuthenticated, isLoading } = useAuth();
   const router = useRouter();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [githubEnabled, setGithubEnabled] = useState(false);
+
+  useEffect(() => {
+    const githubError = new URLSearchParams(window.location.search).get("github");
+    if (githubError && Object.hasOwn(githubErrors, githubError)) setError(githubErrors[githubError]);
+    const controller = new AbortController();
+    fetch("/v1/auth/github/status", { cache: "no-store", signal: controller.signal })
+      .then(response => response.ok ? response.json() : null)
+      .then(result => setGithubEnabled(result?.enabled === true))
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     if (!isLoading && isAuthenticated) {
@@ -39,6 +59,9 @@ export default function AuthScreen({ signupMode = false }: { signupMode?: boolea
           <h1>{signupMode ? "Create a workspace" : "Sign in"}</h1>
           <p>{signupMode ? "Create an account to track usage for your workspace." : "Open your workspace dashboard."}</p>
           {error && <div role="alert" className="alert-error">{error}</div>}
+          {githubEnabled && (
+            <a className="btn-secondary github-sign-in" href="/v1/auth/github/start">Continue with GitHub</a>
+          )}
           <form onSubmit={submit}>
             {fields.map(field => (
               <div key={field.key} className="auth-field">

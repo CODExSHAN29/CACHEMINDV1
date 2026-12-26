@@ -63,6 +63,7 @@ async def test_analytics_api_end_to_end_flow(
     # 3. Tenant A Queries Analytics Overview
     overview_a = await async_client.get("/v1/analytics/overview", headers=headers_a)
     assert overview_a.status_code == 200
+    assert overview_a.headers["Cache-Control"] == "no-store"
     data_a = overview_a.json()
     assert data_a["total_requests"] == 2
     assert data_a["exact_hits"] == 1
@@ -85,6 +86,11 @@ async def test_analytics_api_end_to_end_flow(
         headers=headers_a,
     )
     assert snoop_res.status_code == 403
+
+    other_project = await async_client.get(
+        "/v1/analytics/overview?project_id=another-project", headers=headers_a
+    )
+    assert other_project.status_code == 403
 
     summary_b = await async_client.get("/v1/dashboard/summary", headers=headers_b)
     assert summary_b.status_code == 200

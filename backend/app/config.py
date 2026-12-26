@@ -1,5 +1,5 @@
 from typing import Literal
-from pydantic import Field, field_validator
+from pydantic import AnyHttpUrl, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -50,7 +50,11 @@ class Settings(BaseSettings):
             return v.replace("sqlite://", "sqlite+aiosqlite://", 1)
         return v
 
-    @field_validator("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "QDRANT_API_KEY", "STRIPE_SECRET_KEY", mode="before")
+    @field_validator(
+        "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "QDRANT_API_KEY", "STRIPE_SECRET_KEY",
+        "GITHUB_OAUTH_CLIENT_ID", "GITHUB_OAUTH_CLIENT_SECRET", "GITHUB_OAUTH_PUBLIC_ORIGIN",
+        mode="before",
+    )
     @classmethod
     def empty_or_placeholder_to_none(cls, v: str | None) -> str | None:
         if isinstance(v, str):
@@ -120,6 +124,9 @@ class Settings(BaseSettings):
     SESSION_COOKIE_MAX_AGE: int = 60 * 60 * 24 * 7  # 7 days in seconds
     SESSION_COOKIE_SAMESITE: Literal["lax", "strict", "none"] = "lax"
     SESSION_COOKIE_SECURE: bool | None = None  # Auto-configured to True if production, False otherwise
+    GITHUB_OAUTH_CLIENT_ID: str | None = None
+    GITHUB_OAUTH_CLIENT_SECRET: SecretStr | None = None
+    GITHUB_OAUTH_PUBLIC_ORIGIN: AnyHttpUrl | None = None
     CORS_ORIGINS: list[str] = [
         "http://localhost:3000",
         "http://localhost:3001",
@@ -143,13 +150,16 @@ class Settings(BaseSettings):
 
         errors: list[str] = []
 
+        if self.SESSION_COOKIE_SECURE is False:
+            errors.append("SESSION_COOKIE_SECURE cannot be false in production.")
+
         # 1. Reject default/known admin master key
         if self.ADMIN_MASTER_KEY in (
             "cm_admin_master_secret_key_9999999999999999",
             "default",
             "secret",
             "admin",
-        ) or len(self.ADMIN_MASTER_KEY) < 32:
+        ) or len(self.ADMIN_MASTER_KEY) < 32 or self.ADMIN_MASTER_KEY == self.DEV_API_KEY:
             errors.append(
                 "ADMIN_MASTER_KEY must be a cryptographically secure random secret of >= 32 characters in production"
             )
