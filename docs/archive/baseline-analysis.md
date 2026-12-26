@@ -1,5 +1,7 @@
 # CacheMind — Codebase Analysis Report
 
+> Historical snapshot. See the [documentation index](../README.md) for current guides.
+
 **Date:** 2026-10-02  
 **Branch:** `feat/premium-editorial-ui` (`3851fa6`)  
 **Status:** Clean working tree, tests green (149 passed)

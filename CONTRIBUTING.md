@@ -8,8 +8,8 @@ Thank you for your interest in contributing to CacheMind! We welcome contributio
 
 ### 1. Fork & Clone
 ```bash
-git clone https://github.com/<your-username>/cachemind.git
-cd cachemind
+git clone https://github.com/<your-username>/CACHEMINDV1.git
+cd CACHEMINDV1
 ```
 
 ### 2. Set Up Virtual Environment

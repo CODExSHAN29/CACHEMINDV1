@@ -1,5 +1,7 @@
 # CacheMind premium UI redesign report
 
+> Historical snapshot of the earlier dashboard redesign.
+
 Status: NOT READY — browser QA incomplete. No merge to main.
 Branch: feat/premium-editorial-ui
 Starting SHA: d7fa9516ff0ca06df72ec9be64e6685b04780483

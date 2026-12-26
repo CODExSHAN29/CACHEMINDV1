@@ -1,5 +1,7 @@
 # CacheMind visual verification
 
+> Historical QA notes for the earlier dashboard redesign.
+
 final result: blocked
 
 Source visual truth: supplied screen(1).png (1600 × 1280) and code(1).html.

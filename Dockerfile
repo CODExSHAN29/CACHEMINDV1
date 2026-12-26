@@ -38,8 +38,11 @@ COPY --from=builder /install /usr/local
 # Copy pre-downloaded FastEmbed model cache
 COPY --from=builder --chown=cachemind:cachemind /model-cache /home/cachemind/.cache/fastembed
 
-# Copy application source code
-COPY --chown=cachemind:cachemind . /app
+# Copy the gateway, migration files, and operational scripts.
+COPY --chown=cachemind:cachemind backend/ ./backend/
+COPY --chown=cachemind:cachemind alembic/ ./alembic/
+COPY --chown=cachemind:cachemind alembic.ini ./
+COPY --chown=cachemind:cachemind scripts/ ./scripts/
 
 USER cachemind
 

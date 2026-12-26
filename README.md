@@ -148,6 +148,7 @@ Run the gateway tests from the repository root with the development dependencies
 python -m pytest backend/tests
 ```
 
+- [Documentation and repository map](docs/README.md)
 - [Architecture](docs/architecture.md)
 - [Python SDK](sdk/python/README.md) and [TypeScript SDK](sdk/typescript/README.md)
 - [Contributing](CONTRIBUTING.md) and [security policy](SECURITY.md)

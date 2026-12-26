@@ -129,6 +129,10 @@ spacing:
   space-xl: 1.5rem
 ---
 
+# Earlier dashboard design
+
+> Historical design spec. The current dashboard uses the light CacheMind console theme.
+
 ## Brand & Style
 
 This design system delivers a high-density, mission-critical engineering console aesthetic. It is tailored for systems architects, distributed data engineers, and infrastructure operators who demand immediate telemetry clarity, exactness, and zero visual friction.

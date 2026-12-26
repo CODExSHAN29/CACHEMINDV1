@@ -1,5 +1,7 @@
 # CacheMind Milestone Report — Real Auth & Workspaces
 
+> Historical milestone. Test counts and implementation notes reflect that revision.
+
 Author: SANTANU MANDAL <168633813+CODExSHAN29@users.noreply.github.com>
 Branch: feat/real-auth-workspaces
 Date: 2026-10-01

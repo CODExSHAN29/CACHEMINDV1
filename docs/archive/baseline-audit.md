@@ -1,5 +1,7 @@
 # CacheMind Measurement Baseline Audit
 
+> Historical snapshot. See the [benchmark report](../../benchmarks/REPORT.md) for benchmark evidence.
+
 **Date**: 2026-10-01  
 **Branch**: main (commit 61943d4)  
 **Status**: Post-production-hardening merge

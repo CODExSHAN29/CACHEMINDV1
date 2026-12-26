@@ -3,4 +3,6 @@ node_modules
 .next-preview
 .env
 .env.*
+*.env
+.envrc
 *.tsbuildinfo
