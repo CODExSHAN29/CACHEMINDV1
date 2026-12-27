@@ -84,8 +84,6 @@ class AnalyticsService:
             elif log.upstream_called:
                 estimated_cost_spent_usd += PricingEngine.calculate_cost(model, in_tok, out_tok)
 
-        estimated_cost_spent_usd = round(estimated_cost_spent_usd, 4)
-        estimated_cost_saved_usd = round(estimated_cost_saved_usd, 4)
         total_potential_cost = estimated_cost_spent_usd + estimated_cost_saved_usd
         net_savings_pct = (
             round((estimated_cost_saved_usd / total_potential_cost) * 100.0, 2)
@@ -237,7 +235,7 @@ class AnalyticsService:
                     misses=misses,
                     hit_rate_pct=hit_rate,
                     tokens_saved=tok_saved,
-                    cost_saved_usd=round(cost_saved, 4),
+                    cost_saved_usd=cost_saved,
                     avg_latency_ms=avg_lat,
                 )
             )
@@ -316,8 +314,8 @@ class AnalyticsService:
                     misses=misses,
                     hit_rate_pct=hit_rate,
                     tokens_saved=tokens_saved,
-                    cost_saved_usd=round(cost_saved, 4),
-                    cost_spent_usd=round(cost_spent, 4),
+                    cost_saved_usd=cost_saved,
+                    cost_spent_usd=cost_spent,
                     avg_latency_ms=avg_lat,
                 )
             )

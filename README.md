@@ -14,7 +14,7 @@
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-6741e8)](#quickstart)
 [![MIT License](https://img.shields.io/badge/License-MIT-1e1b2e)](LICENSE)
 
-[**Quickstart**](#quickstart) · [SDK example](#send-a-request) · [Architecture](#how-it-works) · [Deploy](#deploy) · [Benchmarks](#benchmarks)
+[**Try the hosted beta**](https://cachemind-dashboard.vercel.app) · [Quickstart](#quickstart) · [SDK example](#send-a-request) · [Architecture](#how-it-works) · [Deploy](#deploy) · [Benchmarks](#benchmarks)
 
 </div>
 
@@ -27,6 +27,42 @@ In a local test with SmolLM2, the first request reached the model and the identi
 | **2** | **1** | **50%** | **1,345** |
 
 The dashboard estimated **$0.0002** in avoided cost using the configured model pricing. The local test incurred no provider charge.
+
+## Hosted beta
+
+Open [CacheMind](https://cachemind-dashboard.vercel.app) and sign in with GitHub
+or create an account. In **Keys**, create an **inference** key for your project
+and copy it when it appears.
+
+Install the OpenAI Python client with `python -m pip install openai`. Set the
+following environment variables in your terminal, replacing the key placeholder
+with your project key.
+
+**macOS or Linux**
+
+```sh
+export CACHEMIND_API_KEY='your-project-api-key'
+export CACHEMIND_BASE_URL='https://cachemind-gateway.onrender.com/v1'
+export CACHEMIND_MODEL='openai/gpt-oss-20b'
+```
+
+**Windows PowerShell**
+
+```powershell
+$env:CACHEMIND_API_KEY = 'your-project-api-key'
+$env:CACHEMIND_BASE_URL = 'https://cachemind-gateway.onrender.com/v1'
+$env:CACHEMIND_MODEL = 'openai/gpt-oss-20b'
+```
+
+Run the [Python example below](#send-a-request) with these values. It sends an
+identical request twice and prints `MISS`, then `EXACT_HIT`. Open your
+[dashboard](https://cachemind-dashboard.vercel.app/dashboard) to see both requests,
+the hit rate, tokens saved, and estimated savings for your selected project.
+
+The hosted beta uses exact caching with Groq inference. Free service limits
+apply, and the Render gateway can take time to wake after inactivity. Dollar
+savings estimate avoided usage at configured list prices. Groq free-tier usage
+consumes quota and can incur no provider charge.
 
 ## Quickstart
 

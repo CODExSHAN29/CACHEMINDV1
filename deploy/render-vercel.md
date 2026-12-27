@@ -12,6 +12,8 @@ non-commercial use. Render Free can sleep between requests.
    `postgresql+asyncpg://USER:PASSWORD@HOST/DATABASE?ssl=verify-full`.
    Keep the URL-escaped credentials from Neon. Use `ssl=verify-full` in place
    of the default libpq query parameters such as `sslmode` and `channel_binding`.
+   The Blueprint sets `PGSSLROOTCERT=/etc/ssl/certs/ca-certificates.crt` so
+   asyncpg uses the image's trusted certificate bundle with `verify-full`.
 2. Create a key on the [Groq Free plan](https://console.groq.com/docs/rate-limits).
    Stay on the free plan to keep model calls subject to its included limits.
 3. In Render, create a [Blueprint](https://render.com/docs/infrastructure-as-code)

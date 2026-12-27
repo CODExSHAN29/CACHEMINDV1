@@ -106,7 +106,7 @@ class PricingEngine:
         input_rate, output_rate = cls.get_model_pricing(model)
         input_cost = (max(0, input_tokens) / 1_000_000.0) * input_rate
         output_cost = (max(0, output_tokens) / 1_000_000.0) * output_rate
-        return round(input_cost + output_cost, 6)
+        return round(input_cost + output_cost, 8)
 
     @classmethod
     def calculate_savings(

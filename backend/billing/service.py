@@ -107,8 +107,8 @@ class BillingService:
             cache_misses=misses,
             total_tokens_processed=total_tokens_processed,
             total_tokens_saved=total_tokens_saved,
-            upstream_cost_spent_usd=round(cost_spent_usd, 4),
-            estimated_cost_saved_usd=round(cost_saved_usd, 4),
+            upstream_cost_spent_usd=cost_spent_usd,
+            estimated_cost_saved_usd=cost_saved_usd,
             net_savings_pct=round(
                 (cost_saved_usd / max(cost_spent_usd + cost_saved_usd, 0.01)) * 100.0, 2
             ),
@@ -169,7 +169,7 @@ class BillingService:
             "monthly_subscription_usd": monthly_revenue,
             "upstream_cost_spent_usd": usage_summary.upstream_cost_spent_usd,
             "cost_saved_usd": usage_summary.estimated_cost_saved_usd,
-            "net_customer_value_usd": round(estimated_net_value, 4),
+            "net_customer_value_usd": estimated_net_value,
             "request_usage_pct": usage_summary.usage_pct_of_request_limit,
             "token_usage_pct": usage_summary.usage_pct_of_token_limit,
             "overage_cost_estimate_usd": usage_summary.estimated_overage_cost_usd,

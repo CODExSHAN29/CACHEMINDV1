@@ -8,6 +8,36 @@ from backend.db.models import RequestLog
 
 
 @pytest.mark.asyncio
+async def test_small_savings_keep_precision(db_session: AsyncSession):
+    for cache_status in ("MISS", "EXACT_HIT"):
+        db_session.add(RequestLog(
+            request_id=str(uuid.uuid4()),
+            tenant_id="tenant_small",
+            project_id="project_small",
+            provider="openai",
+            requested_model="openai/gpt-oss-20b",
+            actual_model="openai/gpt-oss-20b",
+            cache_status=cache_status,
+            exact_request_hash="small_savings",
+            gateway_latency_ms=1.0,
+            exact_cache_lookup_ms=1.0,
+            upstream_called=cache_status == "MISS",
+            input_tokens=83,
+            output_tokens=97,
+            created_at=datetime.now(timezone.utc),
+        ))
+    await db_session.commit()
+
+    service = AnalyticsService(db_session)
+    overview = await service.get_overview()
+    assert overview.estimated_cost_saved_usd == pytest.approx(0.00004903)
+    assert overview.estimated_cost_spent_usd == pytest.approx(0.00004903)
+    assert overview.net_savings_pct == 50.0
+    models = await service.get_model_breakdown()
+    assert models[0].cost_saved_usd == pytest.approx(0.00004903)
+
+
+@pytest.mark.asyncio
 async def test_analytics_service_empty_db(db_session: AsyncSession):
     service = AnalyticsService(db_session)
     overview = await service.get_overview()
