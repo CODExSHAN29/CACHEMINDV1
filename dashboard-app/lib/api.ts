@@ -26,6 +26,7 @@ export class ApiError extends Error {
 async function req<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     ...options,
+    signal: options?.signal ?? AbortSignal.timeout(20000),
     credentials: "include",
     cache: "no-store",
     headers: {

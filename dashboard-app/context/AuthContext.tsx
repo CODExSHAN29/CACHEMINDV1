@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 
@@ -30,6 +30,8 @@ interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  sessionError: string;
+  retrySession: () => Promise<void>;
   workspaces: Workspace[];
   activeWorkspace: Workspace | null;
   projects: ProjectInfo[];
@@ -47,6 +49,8 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [sessionError, setSessionError] = useState("");
+  const sessionPending = useRef(false);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [activeWorkspace, setActiveWorkspace] = useState<Workspace | null>(null);
   const [projects, setProjects] = useState<ProjectInfo[]>([]);
@@ -67,8 +71,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const loadSession = useCallback(async () => {
+    if (sessionPending.current) return;
+    sessionPending.current = true;
     try {
       const me = await api.getMe();
+      setSessionError("");
       if (me && me.user) {
         const authUser: User = {
           id: me.user.id,
@@ -79,7 +86,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           provider: "email",
         };
         setUser(authUser);
-        const wsList = await refreshWorkspaces();
+        const wsList = me.workspaces.map((workspace) => ({
+          id: workspace.id,
+          name: workspace.name,
+          role: workspace.role,
+        }));
+        setWorkspaces(wsList);
         const currentWs = wsList.find((w) => w.id === me.active_tenant?.id);
         if (currentWs) setActiveWorkspace(currentWs);
         else if (wsList.length) { setActiveWorkspace(wsList[0]); }
@@ -99,25 +111,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setActiveProject(null);
       }
     } catch (err: any) {
-      // Auth State Resilience: Only clear state on definitive 401/403 authorization rejections
-      if (
-        err?.status === 401 ||
-        err?.status === 403 ||
-        err?.message?.includes("401") ||
-        err?.message?.includes("403") ||
-        err?.message?.includes("Authentication required") ||
-        err?.message?.includes("Invalid or expired session")
-      ) {
+      if (err?.status === 401 || err?.status === 403) {
+        setSessionError("");
         setUser(null);
         setWorkspaces([]);
         setActiveWorkspace(null);
         setProjects([]);
         setActiveProject(null);
+      } else {
+        setSessionError("Unable to reach the gateway. It may be waking from inactivity. Please retry shortly.");
       }
     } finally {
+      sessionPending.current = false;
       setIsLoading(false);
     }
-  }, [refreshWorkspaces]);
+  }, []);
+
+  const retrySession = async () => {
+    if (sessionPending.current) return;
+    setIsLoading(true);
+    await loadSession();
+  };
 
   useEffect(() => {
     loadSession();
@@ -266,6 +280,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user,
         isAuthenticated: !!user,
         isLoading,
+        sessionError,
+        retrySession,
         workspaces,
         activeWorkspace,
         projects,

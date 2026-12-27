@@ -9,12 +9,12 @@ import GatewayHealth from "./GatewayHealth";
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || "/";
   const router = useRouter();
-  const { user, isAuthenticated, isLoading, activeWorkspace, workspaces, switchWorkspace, projects, activeProject, switchProject, logout } = useAuth();
+  const { user, isAuthenticated, isLoading, sessionError, retrySession, activeWorkspace, workspaces, switchWorkspace, projects, activeProject, switchProject, logout } = useAuth();
   const [open, setOpen] = useState(false);
   const drawer = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const isPublic = ["/", "/login", "/signup", "/register"].includes(pathname);
-  useEffect(() => { if (!isLoading && !isAuthenticated && !isPublic) router.replace("/login"); }, [isLoading, isAuthenticated, isPublic, router]);
+  useEffect(() => { if (!isLoading && !sessionError && !isAuthenticated && !isPublic) router.replace("/login"); }, [isLoading, sessionError, isAuthenticated, isPublic, router]);
   useEffect(() => {
     if (!open) return;
     const returnFocus = trigger.current;
@@ -34,6 +34,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }, [open]);
   if (isPublic) return <>{children}</>;
   if (isLoading) return <div className="state-panel min-h-screen justify-center items-center"><span className="section-index">SESSION / LOADING</span><p>Checking your control plane session.</p></div>;
+  if (!isAuthenticated && sessionError) return <div className="state-panel min-h-screen justify-center items-center" role="alert"><h1>Connection interrupted</h1><p>{sessionError}</p><button className="btn-primary" onClick={retrySession}>Retry connection</button></div>;
   if (!isAuthenticated) return null;
   return <div className="console-layout">
     <Toaster position="top-right" toastOptions={{ style: { background: "#0c0e14", color: "#f1f3f8", border: "1px solid #2a334c", borderRadius: "6px", fontSize: "12px" } }} />
